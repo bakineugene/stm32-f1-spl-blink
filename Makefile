@@ -9,13 +9,13 @@ SIZE     = arm-none-eabi-size
 #  Device & Flags
 # ============================
 CFLAGS = -mcpu=cortex-m3 -mthumb -O2 \
-         -DUSE_STDPERIPH_DRIVER -DSTM32F10X_MD \
+         -DUSE_STDPERIPH_DRIVER -DSTM32F10X_LD \
          -I. \
          -I./STM32F10x/Libraries/CMSIS/CM3/CoreSupport \
          -I./STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x \
          -I./STM32F10x/Libraries/STM32F10x_StdPeriph_Driver/inc
 
-LDFLAGS = -Tstm32f103c6_flash.ld -nostartfiles -Wl,--gc-sections
+LDFLAGS = -Tstm32f103c6_flash.ld -nostdlib -Wl,--gc-sections
 
 # ============================
 #  Sources
@@ -26,14 +26,7 @@ SRCS = \
     STM32F10x/Libraries/STM32F10x_StdPeriph_Driver/src/stm32f10x_rcc.c \
     STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x/system_stm32f10x.c
 
-ASM_SRCS = STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x/startup/gcc_ride7/startup_stm32f10x_md.s
-
-BUILD_DIRS = \
-    build \
-    build/STM32F10x/Libraries/STM32F10x_StdPeriph_Driver/src \
-    build/STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x \
-    build/STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x/startup/gcc_ride7
-
+ASM_SRCS = STM32F10x/Libraries/CMSIS/CM3/DeviceSupport/ST/STM32F10x/startup/gcc_ride7/startup_stm32f10x_ld.s
 
 OBJS = $(SRCS:%.c=build/%.o) $(ASM_SRCS:%.s=build/%.o)
 DEPS = $(OBJS:.o=.d)
@@ -43,13 +36,10 @@ TARGET = firmware
 # ============================
 #  Targets
 # ============================
-all: $(BUILD_DIRS) $(TARGET).bin $(TARGET).hex
+all: $(TARGET).bin $(TARGET).hex
 
-$(BUILD_DIRS):
-	@mkdir -p $@
-
-$(TARGET).elf: $(OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+$(TARGET).elf: $(OBJS) stm32f103c6_flash.ld
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) -lgcc
 	$(SIZE) $@
 
 $(TARGET).bin: $(TARGET).elf
@@ -61,10 +51,12 @@ $(TARGET).hex: $(TARGET).elf
 # ============================
 #  Build Rules
 # ============================
-build/%.o: %.c
+build/%.o: %.c Makefile
+	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -c -o $@ $<
 
-build/%.o: %.s
+build/%.o: %.s Makefile
+	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 -include $(DEPS)
